@@ -13,7 +13,7 @@
 | `src/routes/api/users/[userId]/index.ts` | `/api/users/:userId` |
 | `src/routes/docs/[...slug].ts` | `/docs/*` |
 
-No generated manifest is required. The ESM registry caches modules; the application does not keep a second module cache. Existing route edits work with hot reload, and development misses rescan for new routes. Restart after deleting or renaming routes. Invalid exports and WebSockets without an upgrade guard fail startup.
+No generated manifest is required. The ESM registry caches modules; the application does not keep a second module cache. Use `bun run dev` to reload edited routes and discover new routes on a miss. The source server checks `server.development` before rescanning. Starting without hot reload or watch mode keeps the route table fixed even with `NODE_ENV=development`. Restart after deleting or renaming routes. Invalid exports and WebSockets without an upgrade guard fail startup.
 
 Handlers receive `{req, server, params, query, pathname}`. `req` is a standard Request. Query values are strings or arrays for repeated keys, stored independently from path parameters in an object without inherited properties. `pathname` is the URL pathname without its search string.
 
@@ -36,7 +36,7 @@ Native `Bun.serve({routes})` is a different supported Bun API, useful for HTML-i
 Source mode resolves routes/public assets from the module's project root. Configuration and uploads use the working directory. Run from the project root for consistent paths. In compiled mode the project root is also the working directory.
 
 ```ts
-const isCompiled = Bun.main.startsWith('/$bunfs');
+const isCompiled = Bun.isStandaloneExecutable;
 ```
 
 The executable bundles the bootstrap but loads routes from disk. Keep `src/`, production dependencies, `package.json`, public assets, and optional config with the deployed application. Dynamic route imports remain relative.

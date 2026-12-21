@@ -1,4 +1,5 @@
 import {join} from 'node:path';
+import {z} from 'zod';
 import {connect, projectRoot, until} from '../tests/support.ts';
 
 const image = `bun-routes-test:${process.pid}`;
@@ -36,8 +37,7 @@ try
     form.set('file', new File(['SYNTHETIC_DOCKER_TEST'], 'docker.txt'));
     const uploaded = await fetch(`${url}/api/upload`, {method: 'POST', body: form});
     if (!uploaded.ok) throw new Error('Container upload failed');
-    const {fileName} = await uploaded.json();
-    if (typeof fileName !== 'string' || !/^uploaded_[a-f0-9-]+_docker\.txt$/.test(fileName)) throw new Error('Unexpected upload name');
+    const {fileName} = z.object({fileName: z.string().regex(/^uploaded_[a-f0-9-]+_docker\.txt$/)}).parse(await uploaded.json());
     if (await run(['exec', container, 'cat', `/app/uploads/${fileName}`]) !== 'SYNTHETIC_DOCKER_TEST')
         throw new Error('Container upload content mismatch');
     const client = await connect(`${url}/api/chat/ws`);

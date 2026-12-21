@@ -1,7 +1,15 @@
 import {expect, test} from 'bun:test';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
+import {z} from 'zod';
 import {connect, createSandbox, until} from './support.ts';
+
+const slowStatus = z.object({active: z.number()});
+const waitForRequest = (url: string) => until(async () =>
+{
+    const response = await fetch(new URL('/slow?status=1', url));
+    return slowStatus.parse(await response.json()).active > 0;
+});
 
 for (const failure of ['exit', 'signal', 'timeout'] as const)
 {
@@ -21,15 +29,16 @@ for (const failure of ['exit', 'signal', 'timeout'] as const)
                 ${action}
             `);
             const timeoutMs = failure === 'timeout' ? 1500 : 3000;
-            const error = await sandbox.start({}, false, {timeoutMs}).then(() => null, error => error);
+            const error = await sandbox.start({}, false, {timeoutMs}).then(() => null, (reason: unknown) => reason);
             expect(error).toBeInstanceOf(Error);
+            if (!(error instanceof Error)) throw new Error('Expected a startup failure');
             expect(error.message).toContain(`timeout ${timeoutMs}ms`);
             expect(error.message).toContain(sandbox.app);
             expect(error.message).toContain('SYNTHETIC STARTUP STDOUT');
             expect(error.message).toContain('SYNTHETIC STARTUP STDERR');
             if (failure === 'exit') expect(error.message).toContain('exit code: 23');
             if (failure === 'signal') expect(error.message).toContain('signal: SIGTERM');
-            if (failure === 'timeout') expect(error.cause.message).toContain('Timed out');
+            if (failure === 'timeout') expect(error.cause).toHaveProperty('message', expect.stringContaining('Timed out'));
             const pid = Number(await readFile(join(sandbox.app, 'diagnostic.pid'), 'utf8'));
             expect(() => process.kill(pid, 0)).toThrow();
         }
@@ -45,7 +54,7 @@ test('SIGTERM completes HTTP, closes sockets with 1012 and exits successfully', 
         const server = await sandbox.start({SHUTDOWN_GRACE_PERIOD_MS: '1000'});
         const client = await connect(new URL('/api/chat/ws', server.url).href);
         const inflight = fetch(new URL('/slow?delay=250', server.url)).then(response => response.text());
-        await until(async () => (await (await fetch(new URL('/slow?status=1', server.url))).json()).active > 0);
+        await waitForRequest(server.url);
         server.process.kill('SIGTERM');
         expect(await inflight).toBe('completed');
         expect(await client.closed).toBe(1012);
@@ -60,7 +69,7 @@ test('shutdown deadline aborts an overlong request', async () =>
     {
         const server = await sandbox.start({SHUTDOWN_GRACE_PERIOD_MS: '100'});
         const inflight = fetch(new URL('/slow?delay=5000', server.url)).then(() => 'completed', () => 'aborted');
-        await until(async () => (await (await fetch(new URL('/slow?status=1', server.url))).json()).active > 0);
+        await waitForRequest(server.url);
         const started = Date.now();
         server.process.kill('SIGTERM');
         expect(await server.process.exited).toBe(0);
@@ -113,6 +122,18 @@ test('configured body limit rejects oversized requests', async () =>
     finally { await sandbox.cleanup(); }
 });
 
+test('ordinary startup keeps the route table fixed even with NODE_ENV=development', async () =>
+{
+    const sandbox = await createSandbox(false);
+    try
+    {
+        const server = await sandbox.start({NODE_ENV: 'development'});
+        await Bun.write(join(sandbox.app, 'src/routes/late.ts'), 'export const GET=()=>new Response("late");');
+        expect((await fetch(new URL('/late', server.url))).status).toBe(404);
+    }
+    finally { await sandbox.cleanup(); }
+});
+
 if (!process.env.TEST_BINARY)
 {
     test('hot mode reloads edited routes and discovers new route files', async () =>
@@ -157,7 +178,7 @@ test.skipIf(!Bun.which('openssl'))('TLS serves requests without exposing certifi
         const data = await response.text();
         expect(data).not.toContain('PRIVATE KEY');
         expect(data).not.toContain('CERTIFICATE');
-        expect(JSON.parse(data).server.ssl).toEqual({enabled: true});
+        expect(JSON.parse(data)).toHaveProperty('server.ssl', {enabled: true});
     }
     finally { await sandbox.cleanup(); }
 });

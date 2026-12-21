@@ -10,7 +10,7 @@ for (let index = 0; index < args.length; index++)
     const argument = args[index];
     if (argument === '--write') write = true;
     else if (argument === '--check') write = false;
-    else if (argument === '--target' && args[index + 1]) target = resolve(args[++index]!);
+    else if (argument === '--target' && args[index + 1]) target = resolve(args[++index]);
     else throw new Error(`Unknown or incomplete argument: ${argument}`);
 }
 const root = resolve(import.meta.dir, '..');

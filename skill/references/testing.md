@@ -8,11 +8,11 @@ bun install --frozen-lockfile
 bun run verify
 ```
 
-This checks strict native TypeScript, configured Biome lint/import rules, real source-server tests, and the same tests through compiled execution. Tests create isolated applications, use ephemeral ports and clean up only owned temporary directories. No exact runtime comparison, route generator or native manifest check is required.
+This checks strict TypeScript, type-aware lint, root JSON, real source-server behavior and compiled execution. Tests create isolated applications, use ephemeral ports and clean up only owned temporary directories. Await asynchronous assertions, including `.resolves`, `.rejects` and `.toThrow()` on async functions. No exact runtime comparison, route generator or native manifest check is required.
 
-`bun run typecheck` invokes [bun check --no-script](https://bun.com/docs/runtime/check). The flag ensures the built-in checker runs even though the project has an aggregate `check` script. Keep TypeScript as a development dependency for editors and optional `bunx tsc --noEmit` comparison; it is not the runtime's type-check implementation.
+The scripts use [bun check --no-script](https://bun.com/docs/runtime/check) and [bun lint --no-script --type-aware --max-warnings=0](https://bun.com/docs/lint). Keep `--no-script` to avoid invoking the package's `check` and `lint` scripts again. Bun supplies the checker and linter. Keep `@types/bun` for declarations and `types: ["bun"]` in tsconfig so projects without explicit Bun imports still resolve globals.
 
-Biome remains the linter/import organizer, with formatting disabled. [bun fmt](https://bun.com/docs/format) is optional and rewrites files unless called with `--check`; do not run it as part of this template's gate or introduce a formatting migration without user direction. At the Bun 1.4.4 review, [bun lint](https://bun.com/docs/lint) is canary-only. Recheck stable availability and rule coverage before replacing Biome; do not change release channels merely to remove a dependency.
+Keep the import rules in `bunfig.toml`. `bun run lint` also checks root JSON syntax and duplicate keys through an in-memory Bun build. Use `bun run lint:fix` for native lint fixes and review the diff. Automatic formatting is disabled. [bun fmt](https://bun.com/docs/format) rewrites files by default. Use `bun fmt --check` to preview differences only when requested. Keep both out of verification.
 
 When startup fails, inspect the harness diagnostic: elapsed/deadline, mode, command, working directory, PID, exit/signal state, and the bounded stdout/stderr tail. The harness stops timed-out children and drains their output before reporting. Its source/compiled regressions cover explicit exit, signal termination, and hanging initialization. Investigate a startup timeout before attributing it to a Bun upgrade.
 

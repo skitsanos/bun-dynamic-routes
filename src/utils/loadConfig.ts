@@ -1,5 +1,5 @@
-import {join} from 'node:path';
 import {YAML} from 'bun';
+import {join} from 'node:path';
 
 const loadConfig = async <T>(filename: string): Promise<T | null> =>
 {

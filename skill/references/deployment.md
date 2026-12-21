@@ -2,7 +2,9 @@
 
 Production source startup is `NODE_ENV=production bun run start`. Run from the project root: configuration and uploads are relative to the working directory. HOST defaults to all interfaces in production and loopback in development; PORT overrides the YAML port.
 
-The optional `bun run compile` creates dist/demo. The binary bundles the bootstrap and static imports but loads routes from disk. Keep src/ including helpers, production node_modules/, package.json, public/ and optional config in the application working directory. It is not a self-contained distribution. Runtime detection uses Bun.main's virtual filesystem prefix. Relative route imports work in both modes.
+Use `bun run compile` to build `dist/demo` with `bun build --compile --production`. The binary bundles the bootstrap and static imports but loads routes from disk. Keep `src/` including helpers, production `node_modules/`, `package.json`, `public/` and optional config in the application working directory. Keep route imports relative. [Bun.isStandaloneExecutable](https://bun.com/reference/bun/isStandaloneExecutable) identifies compiled execution for both bundled and disk-loaded modules.
+
+The [Bun 1.5 AOT compiler](https://bun.com/blog/bun-v1.5) blocks dynamic imports from disk by default. Avoid substituting `bun compile` for the template build. A deliberate AOT migration needs a decision about loading code from disk and tests for runtime-loaded routes, assets, configuration and environment loading.
 
 The [Dockerfile](../assets/Dockerfile) uses oven/bun:latest, frozen production dependencies, source startup, non-root USER bun, and a dedicated writable uploads directory. Build with --pull to resolve the current image. Do not add exact image/runtime pins or a packageManager/engines requirement. Persist uploaded data with an appropriate volume when needed.
 

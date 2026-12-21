@@ -1,6 +1,7 @@
 import {afterAll, beforeAll, expect, test} from 'bun:test';
 import {mkdir, readdir, rename, symlink, unlink} from 'node:fs/promises';
 import {join} from 'node:path';
+import {z} from 'zod';
 import {connect, createSandbox, until} from './support.ts';
 
 let sandbox: Awaited<ReturnType<typeof createSandbox>>;
@@ -35,8 +36,8 @@ for (const path of ['/', '/chat', '/docs/readme', '/api/health', '/api/version',
 }
 test('runtime, version, redirect and redacted config', async () =>
 {
-    expect((await (await request('/api/health')).json()).binary).toBe(Boolean(process.env.TEST_BINARY));
-    expect((await (await request('/api/version')).json()).bunVersion).toBe(Bun.version);
+    expect(await (await request('/api/health')).json()).toHaveProperty('binary', Boolean(process.env.TEST_BINARY));
+    expect(await (await request('/api/version')).json()).toHaveProperty('bunVersion', Bun.version);
     const docs = await request('/docs');
     expect(docs.status).toBe(302);
     expect(docs.headers.get('location')).toBe('/docs/readme');
@@ -44,8 +45,7 @@ test('runtime, version, redirect and redacted config', async () =>
     expect(docsHead.status).toBe(302);
     expect(docsHead.headers.get('location')).toBe('/docs/readme');
     expect(await docsHead.text()).toBe('');
-    const config = await (await request('/api/config')).json();
-    expect(config.server.ssl).toEqual({enabled: false});
+    expect(await (await request('/api/config')).json()).toHaveProperty('server.ssl', {enabled: false});
     const configHead = await request('/api/config', {method: 'HEAD'});
     expect(configHead.status).toBe(200);
     expect(await configHead.text()).toBe('');
@@ -61,6 +61,9 @@ test('explicit HEAD and ordinary OPTIONS win; default handlers serve truthful me
     expect(options.headers.get('x-explicit')).toBe('options');
     expect(await (await request('/fallback')).text()).toBe('explicit');
     expect(await (await request('/fallback', {method: 'PATCH'})).text()).toBe('PATCH');
+    const unsupported = await request('/fallback', {method: 'PROPFIND'});
+    expect(unsupported.status).toBe(405);
+    expect(unsupported.headers.get('allow')).toBe('GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS');
     expect((await request('/api/health', {method: 'OPTIONS'})).headers.get('allow')).toBe('GET, HEAD, OPTIONS');
     const rejected = await request('/api/health', {method: 'POST'});
     expect(rejected.status).toBe(405);
@@ -70,10 +73,10 @@ test('explicit HEAD and ordinary OPTIONS win; default handlers serve truthful me
 test('query arrays, hostile keys and path params remain distinct', async () =>
 {
     const response = await request('/contract/path-value?id=query-value&name=Alice&name=Bob&__proto__=safe&constructor=value');
-    const value = await response.json();
-    expect(value.pathname).toBe('/contract/path-value');
-    expect(value.params).toEqual({id: 'path-value'});
-    expect(value.query).toEqual(JSON.parse('{"id":"query-value","name":["Alice","Bob"],"__proto__":"safe","constructor":"value"}'));
+    const value: unknown = await response.json();
+    expect(value).toHaveProperty('pathname', '/contract/path-value');
+    expect(value).toHaveProperty('params', {id: 'path-value'});
+    expect(value).toHaveProperty('query', JSON.parse('{"id":"query-value","name":["Alice","Bob"],"__proto__":"safe","constructor":"value"}'));
     expect(response.headers.get('vary')).toBe('Accept-Encoding, Origin');
 });
 test('unknown and malformed paths; generic errors', async () =>
@@ -160,18 +163,43 @@ test('malformed uploads are client errors and validators still accept valid form
     expect((await request('/api/validate/form', {method: 'POST', body: new URLSearchParams({body: 'synthetic'})})).status).toBe(200);
     expect((await request('/api/validate/zod', {method: 'POST', body: new URLSearchParams({email: 'review@example.test'})})).status).toBe(200);
 });
+test('Zod form checks email syntax and rejects files in text fields without logging values', async () =>
+{
+    const app = await createSandbox(false);
+    try
+    {
+        const instance = await app.start({LOG_LEVEL: 'TRACE'});
+        const submit = (body: FormData | URLSearchParams) =>
+            fetch(new URL('/api/validate/zod', instance.url), {method: 'POST', body});
+        const email = 'synthetic-private@example.test';
+        for (const invalid of ['   ', 'synthetic-invalid'])
+            expect((await submit(new URLSearchParams({email: invalid}))).status).toBe(400);
+        const form = new FormData();
+        form.set('email', email);
+        form.set('number', new File(['123'], 'number.txt'));
+        expect((await submit(form)).status).toBe(400);
+        form.set('number', '123');
+        expect((await submit(form)).status).toBe(200);
+        instance.process.kill('SIGTERM');
+        await instance.captured;
+        expect(instance.output()).not.toContain(email);
+        expect(instance.output()).not.toContain('synthetic-invalid');
+    }
+    finally { await app.cleanup(); }
+});
 test('30 simultaneous uploads preserve every payload and existing user files', async () =>
 {
     await mkdir(join(sandbox.app, 'uploads'), {recursive: true});
     const sentinel = join(sandbox.app, 'uploads/existing-user-file.txt');
     await Bun.write(sentinel, 'PRESERVE');
+    const uploadResult = z.object({fileName: z.string().min(1)});
     const uploaded = await Promise.all(Array.from({length: 30}, async (_,index) =>
     {
         const body = new FormData();
         body.set('file', new File([`synthetic-${index}`], '../../same..name.txt'));
         const response = await request('/api/upload', {method: 'POST', body});
         expect(response.status).toBe(200);
-        const value = await response.json();
+        const value = uploadResult.parse(await response.json());
         expect(value.fileName).not.toMatch(/[\\/]|\.\./);
         expect(await Bun.file(join(sandbox.app, 'uploads', value.fileName)).text()).toBe(`synthetic-${index}`);
         return value.fileName;
@@ -216,7 +244,8 @@ test('chat supports real pub/sub and rejects oversized messages', async () =>
     try
     {
         two.socket.send('synthetic-chat');
-        await until(() => one.messages.some(value => JSON.parse(value).text === 'synthetic-chat'));
+        const message = z.object({type: z.literal('message'), name: z.literal('Bob'), text: z.literal('synthetic-chat')});
+        await until(() => one.messages.some(value => message.safeParse(JSON.parse(value)).success));
         two.socket.send('x'.repeat(501));
         expect(await two.closed).toBe(1009);
     }

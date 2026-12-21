@@ -2,7 +2,7 @@
 
 The template loads optional config/server.yaml from the working directory, validates it with Zod, and applies environment overrides. Follow the [README configuration table](../assets/README.md) rather than inventing environment-only replacement configuration. Invalid numeric inputs, environment values, headers, and wildcard credentials fail before binding.
 
-Require the endpoint's actual media type and convert parse errors to 400/415. Then validate payload shape. Uploads require multipart data and use UUID-based names with exclusive creation under uploads/. Existing files must never be replaced. Tests use separate temporary applications; never delete the user's upload tree during verification.
+Require the endpoint's actual media type and convert parse errors to 400/415. Validate payload shape and reject files in text fields. The Zod form example checks email syntax and logs failed field names without submitted values. Uploads require multipart data and use UUID-based names with exclusive creation under uploads/. Existing files must never be replaced. Tests use separate temporary applications. Never delete the user's upload tree during verification.
 
 CORS is an HTTP browser policy, not authentication. A preflight requires OPTIONS, Origin and Access-Control-Request-Method. Resolve the path first, derive methods from its actual handlers and configured allowlist, and check requested headers case-insensitively. Preserve explicit ordinary OPTIONS. Add Vary: Origin to allowed, denied and no-Origin variants when using an allowlist. Reject wildcard origins with credentials.
 

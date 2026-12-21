@@ -5,8 +5,8 @@ import Logger from '../../../utils/logger.ts';
 const logger = new Logger('ZodRoute');
 
 const schema = z.object({
-    email: z.string().min(1),
-    number: z.coerce.string().optional()
+    email: z.email(),
+    number: z.string().optional()
 });
 
 export const POST: RouteHandler = async ({req}) =>
@@ -26,11 +26,10 @@ export const POST: RouteHandler = async ({req}) =>
 
     if (!parsed.success)
     {
-        logger.warn('Invalid!', {errors: parsed.error.flatten()});
+        logger.warn('Invalid form fields', {fields: parsed.error.issues.map(issue => issue.path.join('.'))});
         return new Response('Invalid!', {status: 400});
     }
 
-    logger.trace(JSON.stringify(parsed.data));
     return Response.json({
         message: 'Created!'
     });

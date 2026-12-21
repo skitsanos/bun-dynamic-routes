@@ -31,7 +31,7 @@ describe('canonical skill export', () => {
         await checkExport(target, await collectExport(source));
         expect(await readFile(join(target, 'assets/src/index.ts'), 'utf8')).toContain('value = 1');
         expect(await readFile(join(target, 'SKILL.md'), 'utf8')).toEqual(await readFile(join(source, 'skill/SKILL.md.template'), 'utf8'));
-        expect(JSON.parse(await readFile(join(target, '.source-manifest.json'), 'utf8')).format).toBe(1);
+        expect(JSON.parse(await readFile(join(target, '.source-manifest.json'), 'utf8'))).toHaveProperty('format', 1);
         await writeFile(join(source, 'src/index.ts'), 'export const value = 2;\n');
         await expect(checkExport(target, await collectExport(source))).rejects.toThrow('differs');
         await writeExport(source, target);

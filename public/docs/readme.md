@@ -13,7 +13,7 @@ A **Bun-native** web server template — no frameworks, minimal dependencies.
 | Markdown rendering | `Bun.markdown.html()` with GFM |
 | CORS | Config-driven via `server.yaml` |
 | Compiled binary | `bun build --compile` support |
-| Linting | Biome |
+| Linting and type checking | `bun lint --type-aware` and `bun check --no-script` |
 
 ## API Endpoints
 
@@ -22,7 +22,7 @@ A **Bun-native** web server template — no frameworks, minimal dependencies.
 - `GET /api/config` — allowlisted server configuration, excluding TLS material
 - `GET /api/users/:userId` — dynamic route params
 - `POST /api/upload` — file upload via `multipart/form-data`
-- `POST /api/validate/zod` — Zod schema validation
+- `POST /api/validate/zod` — form with an email address and optional `number` text field
 - `POST /api/validate/form` — form body validation
 - `GET /api/chat/ws` — guarded WebSocket upgrade (public pub/sub chat demo)
 
@@ -40,7 +40,7 @@ bun install
 bun run dev
 ```
 
-Keep Bun current with regular `bun upgrade` runs. The template does not pin a runtime version or require `packageManager` or `engines` entries. Run `bun run verify` after updates for type checking, Biome, and isolated source/compiled regression tests.
+Keep Bun current with regular `bun upgrade` runs. The template does not pin a runtime version or require `packageManager` or `engines` entries. Run `bun run verify` after updates for native type checking, linting, and isolated source/compiled regression tests.
 
 ## Project Structure
 

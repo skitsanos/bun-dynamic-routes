@@ -89,11 +89,11 @@ const stringify = (value: unknown): string =>
     {
         try
         {
-            return JSON.stringify(value, (_key, nested) => nested instanceof Error ? serializeError(nested) : nested);
+            return JSON.stringify(value, (_key, nested: unknown) => nested instanceof Error ? serializeError(nested) : nested);
         }
         catch
         {
-            return String(value);
+            return Bun.inspect(value, {depth: 3, colors: false});
         }
     }
     return String(value);

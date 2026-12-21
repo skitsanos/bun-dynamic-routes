@@ -16,4 +16,4 @@ Query data comes from URL.searchParams into an object with no inherited properti
 
 HEAD uses an explicit HEAD handler or falls back to GET. Ordinary OPTIONS uses an explicit handler, otherwise 204/Allow. Unsupported methods get 405 with the actual methods. Missing URLs remain 404, including preflights. A socket-only path returns 426 for plain GET and does not inherit HEAD.
 
-Preloading rejects invalid exports and missing WebSocket guards. The ESM registry handles caching. Existing route edits hot-reload; development misses rescan for additions. Restart after deletes/renames so the entire router table is refreshed. There are no routes:generate/routes:check commands.
+Preloading rejects invalid exports and missing WebSocket guards. The ESM registry handles caching. Use `bun run dev` for hot reload. The source server rescans for additions on a miss only when `server.development` is true. Setting `NODE_ENV=development` alone leaves ordinary startup in production mode. Restart after deletes or renames to refresh the route table. There are no routes:generate/routes:check commands.

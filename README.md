@@ -19,17 +19,17 @@ Open `http://localhost:3000`, `/chat`, or `/docs/readme`. After upgrading Bun or
 | `bun run dev` / `task dev` | Source server with hot reload |
 | `bun run start` | Source server; set NODE_ENV=production for production |
 | `bun run typecheck` | Bun's native TypeScript checker, bypassing the aggregate check script |
-| `bun run check` / `task check` | Strict TypeScript, Biome, isolated regression tests |
+| `bun run check` / `task check` | Native type checking, linting and isolated regression tests |
 | `bun run verify` / `task verify` | Check plus the same regressions against a compiled executable |
 | `bun run test` / `task test` | Real HTTP/WebSocket/config/shutdown regressions in temporary applications |
 | `bun run test:hurl` / `task test:hurl` | Original 14-request smoke suite and 8 MiB upload in an isolated application; requires Hurl |
 | `bun run test:docker` / `task test:docker` | Build, Linux regressions, live container health/port/UID/upload/WebSocket shutdown; requires Docker |
 | `bun run compile` / `task compile` | Compile the entrypoint to `dist/demo` |
-| `bun run lint` / `bun run lint:fix` | Lint/import checks or reviewed fixes; formatter disabled |
+| `bun run lint` / `bun run lint:fix` | Type-aware Bun lint and root JSON checks, or automatic lint fixes |
 
 Tests start their own servers on ephemeral ports and only delete temporary directories they create. They do not use a caller's `uploads/`, overwrite a caller's `random_file`, or require a prestarted application. See [verification and finding coverage](docs/verification.md).
 
-Type checking runs `bun check --no-script`; plain `bun check` also names this repository's aggregate script. The TypeScript development dependency remains for editors and optional `bunx tsc --noEmit` comparison. Biome handles lint rules and import organization. Formatting remains disabled; `bun fmt` is an optional formatter that rewrites files when invoked without `--check`, and is not part of verification. As of the Bun 1.4.4 review, the [built-in linter](https://bun.com/docs/lint) is canary-only, so it does not replace this template's stable Biome gate.
+Use `bun run typecheck` for the built-in checker and `bun run lint` for linting. Both scripts pass `--no-script` to the underlying Bun command because this project defines its own `check` and `lint` scripts. [Bun lint](https://bun.com/docs/lint) checks JavaScript, TypeScript and imports with zero warnings allowed. Bun also checks root JSON files for syntax errors and duplicate keys. No separate linter or TypeScript compiler package is needed. Formatting stays disabled. Use `bun fmt --check` for an optional preview. Running `bun fmt` without `--check` rewrites files.
 
 ## Routes and handler contract
 
@@ -54,7 +54,9 @@ Use named GET, POST, PUT, PATCH, DELETE, HEAD, or OPTIONS exports. A default han
 
 `req` is a standard Request, not a native-route BunRequest. `params` contains path parameters; `query` contains search parameters, with repeated keys represented as arrays. Query keys do not replace path parameters. `pathname` excludes the query string. Use `Bun.CookieMap` to parse Cookie headers and explicitly add Set-Cookie response headers when needed.
 
-HEAD falls back to GET unless overridden, with Bun suppressing the body. Ordinary OPTIONS respects an explicit handler, otherwise returns 204. Unsupported methods return 405 with a truthful Allow header. Missing paths return 404, including CORS preflight requests. Existing route edits hot-reload; a new route is discovered on a development miss. Removing or renaming routes should be followed by a restart to refresh the complete route table.
+HEAD falls back to GET unless overridden, with Bun suppressing the body. Ordinary OPTIONS respects an explicit handler, otherwise returns 204. Unsupported methods return 405 with a truthful Allow header. Missing paths return 404, including CORS preflight requests. Use `bun run dev` for hot reload and discovery of new routes on a miss. Ordinary startup keeps the route table fixed, even with `NODE_ENV=development`. Set `NODE_ENV=production` for deployment because it still controls configuration and environment file loading. Removing or renaming routes should be followed by a restart to refresh the complete route table.
+
+The example `POST /api/validate/zod` accepts a form with a valid email address and an optional text field named `number`. It returns 400 for malformed addresses or file values in those fields. It logs field names on failure and omits submitted values.
 
 ## WebSockets
 
@@ -92,7 +94,9 @@ task docker-build
 task docker-run
 ```
 
-The compiled executable bundles the entrypoint and its static imports. It is **not a self-contained distribution**: retain `src/` (including route helpers), `public/`, `package.json`, and production `node_modules/` in the working directory; retain optional config as needed. Dynamically imported routes read these files at runtime. `/api/health` reports compiled mode using `Bun.main.startsWith('/$bunfs')`.
+The compiled executable bundles the entrypoint and its static imports. It is **not a self-contained distribution**: retain `src/` (including route helpers), `public/`, `package.json`, and production `node_modules/` in the working directory; retain optional config as needed. Dynamically imported routes read these files at runtime. `/api/health` reports compiled mode using [Bun.isStandaloneExecutable](https://bun.com/reference/bun/isStandaloneExecutable).
+
+Keep `bun run compile` on `bun build --compile --production`. The [Bun 1.5 AOT compiler](https://bun.com/blog/bun-v1.5) restricts dynamic imports to bundled code by default. Switching to AOT would require explicitly allowing code from disk and rechecking the deployment contract.
 
 Docker runs source directly as the unprivileged `bun` user, installs frozen production dependencies, and gives that user write access to `/app/uploads`. Set PORT to change the listener and healthcheck port. Mount durable upload storage when files must survive container replacement. TLS terminated inside the app requires an HTTPS-aware healthcheck configuration; the supplied Docker healthcheck targets the default HTTP deployment.
 

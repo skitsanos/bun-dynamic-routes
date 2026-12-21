@@ -2,7 +2,7 @@ import type {AppConfig} from '../core/configuration.ts';
 import type {RouteMethod, SocketData} from '../core/types.ts';
 import {applyCorsHeaders, handleCors} from '../utils/cors.ts';
 import Logger from '../utils/logger.ts';
-import {isDevelopment, publicDir, routesDir} from '../utils/runtime.ts';
+import {isCompiled, publicDir, routesDir} from '../utils/runtime.ts';
 import {findStaticFile, serveStatic} from '../utils/staticFiles.ts';
 import {allowedMethods, loadRoute, parseQuery, resolveRoute, UPGRADED} from './router.ts';
 import {createWebSockets} from './websockets.ts';
@@ -28,7 +28,7 @@ export const createServer = async (config: AppConfig) =>
             catch { return finish(new Response('Bad Request', {status: 400})); }
             const staticPath = await findStaticFile(url.pathname, publicDir);
             let matched = staticPath ? null : router.match(request);
-            if (!staticPath && !matched && isDevelopment)
+            if (!staticPath && !matched && !isCompiled && server.development)
             {
                 router.reload();
                 matched = router.match(request);

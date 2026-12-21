@@ -2,9 +2,11 @@
 
 Run `bun install --frozen-lockfile` followed by `bun run verify` after dependency changes or a user-run `bun upgrade`. The installed runtime is tested directly; its version is reported for evidence and is never compared with an exact required Bun release. `@types/bun` remains a normal development dependency.
 
-`bun run check` runs strict native TypeScript checking (`bun check --no-script`), Biome with warnings treated as failures, and the Bun test suite. `--no-script` avoids invoking the aggregate `check` script when the type checker is called directly. The TypeScript development dependency remains for editors and optional comparison with `bunx tsc --noEmit`. `bun run verify` adds compiled execution of the same suite. Biome covers source, tests, scripts, browser JavaScript, root JSON, and skill validator code; formatting remains disabled and import organization enabled. CSS, HTML, Markdown, and YAML are not claimed as linted by this command.
+Run `bun run check` for strict TypeScript checking, linting and the source tests. `bun run verify` adds compiled execution. Both `bun check --no-script` and `bun lint --no-script` select the built-in commands directly despite the matching package script names. The checker uses Bun's bundled TypeScript implementation. The project loads Bun declarations explicitly in `tsconfig.json` and excludes uploads and build output.
 
-The [Bun 1.4.4 formatter](https://bun.com/docs/format) is optional; neither `bun fmt` nor a formatting check is part of this template's gate. At that release, [bun lint](https://bun.com/docs/lint) is canary-only. Keep Biome until a deliberate migration verifies stable availability and equivalent lint coverage.
+[Bun lint](https://bun.com/docs/lint) runs with `--type-aware --max-warnings=0` across source, browser JS, tests, scripts and skill code. The rules in `bunfig.toml` extend the defaults with import ordering, duplicate imports, sorted named imports and the Node protocol. `bun run lint:fix` applies native fixes. Review the diff afterward. Because the default linter skips JSON, `scripts/check-json.ts` runs Bun's parser in memory on root JSON files, including JSONC for tsconfig, and fails on diagnostics such as duplicate keys. These checks do not cover CSS, HTML, Markdown or YAML.
+
+Automatic formatting stays disabled. [Bun fmt](https://bun.com/docs/format) is optional. Use `bun fmt --check` to preview differences without editing files. Neither formatting nor a formatting check runs during verification. Await asynchronous test assertions, including `.resolves`, `.rejects` and `.toThrow()` on async functions.
 
 Every server regression runs in a temporary application with a fresh upload directory and ephemeral port. Compiled tests create and remove their own binary. Cleanup only removes the temporary tree created by that runner. Child processes are stopped even after a failing assertion.
 
@@ -19,12 +21,13 @@ Server startup waits up to three seconds by default. Failures report elapsed tim
 | GET/HEAD semantics | All shipped GET examples support HEAD; explicit HEAD wins; write-only/socket-only paths reject it |
 | OPTIONS/CORS routing | Explicit ordinary OPTIONS wins; unknown-path preflight 404; unsupported method/header rejected |
 | Cache variation | Allowed, denied and absent Origin variants have Vary, including static 304 responses |
+| Form validation | Invalid email and file-valued number rejected, valid form accepted, submitted values absent from trace logs |
 | Malformed uploads | Wrong media type 415; malformed multipart 400; missing file 400 |
 | Unbounded shutdown | Active socket closes 1012, in-flight HTTP finishes, overlong request aborts at deadline |
 | Query type/parameter confusion | Repeated keys remain arrays, hostile keys are own properties, path/search params stay separate |
 | Static HTTP conditionals | ETag wildcard/list/weak comparisons, modified-since, precondition precedence and 412, range 206 |
 
-Configuration tests also cover nested defaults, overrides, wildcard credentials, invalid types, numeric input and response-header injection. The lifecycle suite tests edited/new routes in hot mode during source runs; this case is excluded from compiled runs. TLS uses a temporary self-signed certificate when OpenSSL is available and verifies that key and certificate material remain private. A missing OpenSSL executable explicitly skips only that test.
+Configuration tests also cover nested defaults, overrides, wildcard credentials, invalid types, numeric input and response-header injection. The lifecycle suite verifies that ordinary startup keeps the route table fixed even with `NODE_ENV=development`. The source suite also verifies edits and new routes under `--hot`. TLS uses a temporary self-signed certificate when OpenSSL is available and verifies that key and certificate material remain private. A missing OpenSSL executable explicitly skips only that test.
 
 The browser demo must be checked after client changes: join chat, exchange messages, inspect visible rendering and console errors.
 

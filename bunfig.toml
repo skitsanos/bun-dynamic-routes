@@ -4,4 +4,9 @@ telemetry = false
 # When true, suppresses the output of the command being run by bun run or bun.
 silent = true
 
-[build]
+[lint.rules]
+"prefer-const" = "warn"
+"unicorn/prefer-node-protocol" = "error"
+"import/no-duplicates" = "error"
+"import/order" = ["error", { alphabetize = { order = "asc", caseInsensitive = true } }]
+"sort-imports" = ["error", { ignoreDeclarationSort = true, ignoreCase = true }]

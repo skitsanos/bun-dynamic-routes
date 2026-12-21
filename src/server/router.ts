@@ -23,7 +23,7 @@ export const allowedMethods = (route: RouteModule): RouteMethod[] =>
 };
 export const parseQuery = (url: URL): Query =>
 {
-    const query: Query = Object.create(null);
+    const query = Object.create(null) as Query;
     for (const [key, value] of url.searchParams)
     {
         const previous = query[key];

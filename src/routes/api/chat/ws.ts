@@ -17,6 +17,7 @@ export const websocket: RouteWebSocketHandler = {
     open(ws)
     {
         const name = ws.data.context.name;
+        if (typeof name !== 'string') throw new Error('Missing chat name after upgrade');
         ws.subscribe(TOPIC);
         ws.publish(TOPIC, JSON.stringify({type: 'join', name}));
         ws.sendText(JSON.stringify({type: 'welcome', name, message: `Welcome, ${name}!`}));

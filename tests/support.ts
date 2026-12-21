@@ -20,7 +20,7 @@ export const until = async <T>(check: () => T | Promise<T>, timeout = 3000): Pro
     while (Date.now() < deadline)
     {
         const value = await check();
-        if (value) return value as NonNullable<T>;
+        if (value) return value;
         await Bun.sleep(20);
     }
     throw new Error('Timed out waiting for test condition');

@@ -3,7 +3,7 @@ import {lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFil
 import {basename, dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 
 export const templateDirectories = ['src', 'public', 'config', 'tests', 'scripts', 'docs', 'skill', '.github'];
-export const templateFiles = ['AGENTS.md', '.gitignore', '.dockerignore', 'biome.json', 'bun.lock', 'bunfig.toml',
+export const templateFiles = ['AGENTS.md', '.gitignore', '.dockerignore', 'bun.lock', 'bunfig.toml',
     'Dockerfile', 'package.json', 'README.md', 'renovate.json', 'Taskfile.yaml', 'Taskfile.tests.yaml', 'tsconfig.json'];
 const manifestName = '.source-manifest.json';
 const sourceEntrypoint = 'SKILL.md.template';
@@ -132,7 +132,8 @@ export async function writeExport(root: string, destination: string): Promise<vo
             await writeFile(join(prepared, path), bytes);
         }
         const manifest: Manifest = {format: 1, source: await sourceMetadata(source),
-            files: Object.fromEntries([...files].map(([path, bytes]) => [path, hash(bytes)]).sort(([a], [b]) => a!.localeCompare(b!)))};
+            files: Object.fromEntries([...files].sort(([a], [b]) => a.localeCompare(b))
+                .map(([path, bytes]) => [path, hash(bytes)] as const))};
         await writeFile(join(prepared, manifestName), `${JSON.stringify(manifest, null, 2)}\n`);
         await checkExport(prepared, files);
         if (info) { await rename(target, backup); movedPrevious = true; }
